@@ -8,6 +8,7 @@
 namespace web_video_server
 {
 
+#if ( LIBAVCODEC_VERSION_INT  < AV_VERSION_INT(58,9,100) )
 static int ffmpeg_boost_mutex_lock_manager(void **mutex, enum AVLockOp op)
 {
   if (NULL == mutex)
@@ -47,6 +48,7 @@ static int ffmpeg_boost_mutex_lock_manager(void **mutex, enum AVLockOp op)
   }
   return 0;
 }
+#endif
 
 LibavStreamer::LibavStreamer(const async_web_server_cpp::HttpRequest &request,
                              async_web_server_cpp::HttpConnectionPtr connection, ros::NodeHandle& nh,
@@ -143,8 +145,6 @@ void LibavStreamer::initialize(const cv::Mat &img)
   io_ctx->seekable = 0;                       // no seeking, it's a stream
   format_context_->pb = io_ctx;
   format_context_->max_interleave_delta = 0;
-  output_format_->flags |= AVFMT_FLAG_CUSTOM_IO;
-  output_format_->flags |= AVFMT_NOFILE;
 
   // Load codec
   if (codec_name_.empty()) // use default codec if none specified
@@ -173,7 +173,9 @@ void LibavStreamer::initialize(const cv::Mat &img)
   #endif
 
   // Set options
+#if ( LIBAVCODEC_VERSION_INT  < AV_VERSION_INT(58,9,100) )
   avcodec_get_context_defaults3(codec_context_, codec_);
+#endif
 
   codec_context_->codec_id = codec_->id;
   codec_context_->bit_rate = bitrate_;
@@ -225,7 +227,6 @@ void LibavStreamer::initialize(const cv::Mat &img)
   frame_->width = output_width_;
   frame_->height = output_height_;
   frame_->format = codec_context_->pix_fmt;
-  output_format_->flags |= AVFMT_NOFILE;
 
   // Generate header
   std::vector<uint8_t> header_buffer;
